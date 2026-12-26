@@ -12,6 +12,7 @@ import {
 } from "../utils/jwt.js";
 import { burnPasswordCheck, hashPassword, verifyPassword } from "../utils/password.js";
 import { sendCodeEmail } from "../utils/mailer.js";
+import { awardSignInPoints } from "./points.service.js";
 import { issueDeviceToken } from "../utils/deviceToken.js";
 
 // The TTL must not be shorter than the send window: once the hourly sends are used up
@@ -320,6 +321,7 @@ export function createAuthService({
 
   async function startSession(tx, user, config, currentTime, userAgent) {
     await saveRollNumber(tx, user);
+    await awardSignInPoints(tx, user.id);
     const { access, refresh, refreshExpiresAt } = issueSessionTokens(
       user,
       config,
@@ -503,6 +505,7 @@ export function createAuthService({
 
         requireAdminIfAsked(user, loginAs);
         await saveRollNumber(tx, user);
+        await awardSignInPoints(tx, user.id);
 
         const { access, refresh, refreshExpiresAt } = issueSessionTokens(
           user,
