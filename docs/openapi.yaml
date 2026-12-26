@@ -878,11 +878,11 @@ paths:
                   maxLength: 500
       responses:
         "201":
-          description: Feedback recorded
+          description: Feedback recorded, 10 points awarded (pointsAwarded)
         "400":
           description: INVALID_FEEDBACK
         "403":
-          description: NOT_ATTENDED
+          description: NOT_ATTENDED, only someone who checked in can submit
         "404":
           description: EVENT_NOT_FOUND
         "409":

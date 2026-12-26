@@ -1,4 +1,5 @@
 import { HttpError } from "../utils/httpError.js";
+import { awardFeedbackPoints } from "./points.service.js";
 
 async function defaultGetDb() {
   const mod = await import("../lib/prisma.js");
@@ -17,7 +18,8 @@ export function createFeedbackService({
 } = {}) {
   return {
     /**
-     * Submits feedback for an event on behalf of the authenticated user.
+     * Submits feedback for an event on behalf of the authenticated user, who gets
+     * points for it. Only someone who checked in to the event may do this.
      * @param {string} eventId
      * @param {{ rating: number, options: string[], comment: string | null }} input
      * @param {{ id: string }} actor
@@ -30,7 +32,7 @@ export function createFeedbackService({
       const db = await getDb();
       const event = await db.event.findUnique({
         where: { id: eventId },
-        select: { id: true, status: true, endTime: true },
+        select: { id: true, title: true, status: true, endTime: true },
       });
 
       if (!event || event.status === "DRAFT") {
@@ -66,21 +68,26 @@ export function createFeedbackService({
       }
 
       try {
-        const created = await db.eventFeedback.create({
-          data: {
-            eventId,
-            userId: actor.id,
-            rating: input.rating,
-            options: input.options,
-            comment: input.comment,
-          },
-          select: { id: true, eventId: true, createdAt: true },
+        const { created, pointsAwarded } = await db.$transaction(async (tx) => {
+          const created = await tx.eventFeedback.create({
+            data: {
+              eventId,
+              userId: actor.id,
+              rating: input.rating,
+              options: input.options,
+              comment: input.comment,
+            },
+            select: { id: true, eventId: true, createdAt: true },
+          });
+          const pointsAwarded = await awardFeedbackPoints(tx, { userId: actor.id, event });
+          return { created, pointsAwarded };
         });
 
         return {
           id: created.id,
           eventId: created.eventId,
           submittedAt: created.createdAt.toISOString(),
+          pointsAwarded,
         };
       } catch (err) {
         if (err?.code === "P2002") {

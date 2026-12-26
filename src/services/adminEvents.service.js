@@ -418,12 +418,12 @@ export function createAdminEventsService({
           data: { revokedAt: currentTime, revokedById: actor.id },
         });
 
-        // Reverse any unreversed attendance or winner bonus points awarded for this event.
+        // Reverse any unreversed attendance, winner bonus or feedback points awarded for this event.
         if (updated.count > 0 && typeof tx.pointsLedger?.findMany === "function") {
           const awards = await tx.pointsLedger.findMany({
             where: {
               eventId,
-              reason: { in: ["ATTENDANCE", "WINNER_BONUS"] },
+              reason: { in: ["ATTENDANCE", "WINNER_BONUS", "FEEDBACK"] },
               reversedBy: null,
             },
             select: { id: true, userId: true, amount: true },

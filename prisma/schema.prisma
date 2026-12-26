@@ -74,6 +74,7 @@ enum PointsReason {
   WINNER_BONUS @map("winner_bonus")
   CORRECTION   @map("correction")
   REVERSAL     @map("reversal")
+  FEEDBACK     @map("feedback")
 
   @@map("points_reason")
 }
