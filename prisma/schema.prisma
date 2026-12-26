@@ -75,6 +75,7 @@ enum PointsReason {
   CORRECTION   @map("correction")
   REVERSAL     @map("reversal")
   FEEDBACK     @map("feedback")
+  SIGN_IN      @map("sign_in")
 
   @@map("points_reason")
 }

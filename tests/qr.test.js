@@ -349,9 +349,9 @@ describe("qr.config", () => {
 
   it("applies defaults", () => {
     const cfg = loadQrConfig(base);
-    assert.equal(cfg.rotationSeconds, 10);
+    assert.equal(cfg.rotationSeconds, 15);
     assert.equal(cfg.graceSeconds, 5);
-    assert.equal(cfg.rotationMs, 10_000);
+    assert.equal(cfg.rotationMs, 15_000);
     assert.equal(cfg.graceMs, 5_000);
     assert.equal(cfg.requireDeviceId, true);
     assert.equal(loadQrConfig({ ...base, QR_REQUIRE_DEVICE_ID: "false" }).requireDeviceId, false);

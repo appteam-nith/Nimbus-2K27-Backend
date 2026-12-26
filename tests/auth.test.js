@@ -70,9 +70,18 @@ function makeAuthDb() {
   let seq = 1;
   const users = [];
   const refreshTokens = [];
+  const ledger = [];
 
   const db = {
-    _store: { users, refreshTokens },
+    _store: { users, refreshTokens, ledger },
+    // Like the database: a repeated key adds nothing.
+    pointsLedger: {
+      async createMany({ data }) {
+        const rows = data.filter((r) => !ledger.some((l) => l.idempotencyKey === r.idempotencyKey));
+        ledger.push(...rows);
+        return { count: rows.length };
+      },
+    },
     user: {
       async findUnique({ where }) {
         if (where.id !== undefined) {
@@ -168,6 +177,29 @@ describe("Google sign-in with a student address", () => {
     await service.loginWithGoogle({ idToken: "t" });
     assert.equal(profiles[0].rollNumber, "21BCE001");
     assert.equal(profiles[0].userId, db._store.users[0].id);
+  });
+
+  it("gives 10 points for the first sign-in only", async () => {
+    const db = makeAuthDb();
+    db.studentProfile = { findUnique: async () => null, createMany: async () => ({ count: 1 }) };
+    let person = "g-1";
+    const service = createAuthService({
+      getDb: async () => db,
+      getConfig: () => loadAuthConfig({ NODE_ENV: "test", GOOGLE_CLIENT_IDS: "id1" }),
+      verifyGoogleToken: async () => ({
+        ok: true,
+        claims: { googleSub: person, email: `${person}@nith.ac.in`, emailVerified: true, name: "Asha", pictureUrl: null },
+      }),
+    });
+    await service.loginWithGoogle({ idToken: "t" });
+    await service.loginWithGoogle({ idToken: "t" });
+    person = "g-2";
+    await service.loginWithGoogle({ idToken: "t" });
+    assert.deepEqual(
+      db._store.ledger.map((l) => [l.userId, l.amount, l.reason]),
+      db._store.users.map((u) => [u.id, 10, "SIGN_IN"])
+    );
+    assert.equal(db._store.ledger.length, 2);
   });
 });
 
@@ -648,6 +680,7 @@ describe("auth.validator & auth.controller", () => {
           return data;
         },
       },
+      pointsLedger: { createMany: async () => ({ count: 1 }) },
       async $transaction(fn) {
         return fn(db);
       },

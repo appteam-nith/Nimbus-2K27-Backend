@@ -111,7 +111,7 @@ The device ID is **required** (4-128 characters). Without it the scan returns `4
 * **Reverse points (admin):** `POST /points/:entryId/reverse` for an entry with `reversible: true`.
 * **My Points History (Student):** `GET /points/me?limit=20&offset=0`.
 * **Students Leaderboard (signed in):** `GET /leaderboards/students?limit=20&offset=0`
-  * Returns `items[]` with `rank`, `userId`, `name`, `pictureUrl`, `totalPoints`, `attendancePoints`, `winnerPoints`, `feedbackPoints`.
+  * Returns `items[]` with `rank`, `userId`, `name`, `pictureUrl`, `totalPoints`, `attendancePoints`, `winnerPoints`, `feedbackPoints`, `signInPoints`. The first sign-in gives 10 points, once per account.
   * `me` is your own entry, or `null` if you have no points. Also returns `pagination`.
 
 ---

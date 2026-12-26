@@ -207,11 +207,13 @@ export function createLeaderboardService({
           attendancePoints: 0,
           winnerPoints: 0,
           feedbackPoints: 0,
+          signInPoints: 0,
         };
         row.totalPoints += amount;
         if (reason === "ATTENDANCE") row.attendancePoints += amount;
         if (reason === "WINNER_BONUS") row.winnerPoints += amount;
         if (reason === "FEEDBACK") row.feedbackPoints += amount;
+        if (reason === "SIGN_IN") row.signInPoints += amount;
         totals.set(id, row);
       };
       for (const row of sums) {
