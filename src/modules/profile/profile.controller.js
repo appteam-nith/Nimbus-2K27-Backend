@@ -1,4 +1,5 @@
 import {
+    deleteMyAccount,
     getMyMemberships,
     getMyProfile,
     updateMyProfile,
@@ -32,6 +33,20 @@ export async function patchMe(req, res, next) {
             success: true,
             message: "Profile updated successfully",
             data,
+        });
+    } catch (err) {
+        return next(err);
+    }
+}
+
+export async function deleteMe(req, res, next) {
+    try {
+        await deleteMyAccount(req.user.id);
+
+        return res.status(200).json({
+            success: true,
+            message: "Account deleted",
+            data: {},
         });
     } catch (err) {
         return next(err);

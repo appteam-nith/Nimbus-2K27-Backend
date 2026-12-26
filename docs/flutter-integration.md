@@ -120,6 +120,7 @@ The device ID is **required** (4-128 characters). Without it the scan returns `4
 
 * `GET /profile/me` — returns identity, `studentProfile`, `isProfileComplete`, `memberships`, `totalPoints`, `attendedCount`, and `attendance` history.
 * `PATCH /profile/me` — updates `rollNumber`, `department`, `yearOfStudy`.
+* `DELETE /profile/me` — deletes the account for good and ends every session. Name, email, photo, roll number, feedback, club memberships and device ids are removed. Attendance and points stay without a name. The only admin gets `409`. Signing in again makes a new, empty account.
 
 ## Profile: verified roll numbers
 

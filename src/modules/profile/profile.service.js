@@ -204,6 +204,53 @@ export async function updateMyProfile(userId, data) {
     }
 }
 
+/**
+ * Deletes the account for good. Everything that says who the person is goes away.
+ * Attendance and points stay without a name, so that event totals remain correct.
+ * The same person can sign in again later and starts from zero.
+ */
+export async function deleteMyAccount(userId) {
+    await prisma.$transaction(async (tx) => {
+        const user = await getActiveUserOrThrow(userId, tx);
+
+        if (user.role === "ADMIN") {
+            // Locked, so two last admins cannot both leave at the same moment.
+            const admins = await tx.$queryRaw`
+                SELECT id FROM users
+                WHERE role = 'admin' AND is_active AND deleted_at IS NULL
+                ORDER BY id FOR UPDATE`;
+            if (admins.length < 2) {
+                throw new AppError(409, "You are the only admin. Make someone else an admin first");
+            }
+        }
+
+        const where = { userId };
+        await tx.refreshToken.deleteMany({ where });
+        await tx.emailCode.deleteMany({ where });
+        await tx.studentProfile.deleteMany({ where });
+        await tx.clubMembership.deleteMany({ where });
+        await tx.eventOrganizer.deleteMany({ where });
+        await tx.eventFeedback.deleteMany({ where });
+        await tx.attendance.updateMany({ where, data: { deviceHash: null } });
+        await tx.user.update({
+            where: { id: userId },
+            data: {
+                name: "Deleted user",
+                email: `deleted-${userId}@deleted.invalid`,
+                emailVerified: false,
+                googleSub: null,
+                passwordHash: null,
+                pictureUrl: null,
+                role: "STUDENT",
+                isActive: false,
+                lastLoginAt: null,
+                deletedAt: new Date(),
+                tokenVersion: { increment: 1 },
+            },
+        });
+    });
+}
+
 export async function getMyMemberships(userId) {
     await getActiveUserOrThrow(userId);
     return queryVisibleMemberships(userId);

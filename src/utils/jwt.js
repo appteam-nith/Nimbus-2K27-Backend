@@ -299,7 +299,20 @@ async function verifyRs256Jwt(idToken, getJwks) {
   return { ok: true, payload };
 }
 
-function extractIdentityClaims(payload, allowedEmailDomains) {
+/**
+ * Whether an address may use Nimbus. Without a domain list everyone may. Single
+ * addresses let someone in from outside the domains, such as the app store reviewer.
+ *
+ * @param {string} email lower case
+ * @param {{ allowedEmailDomains?: string[], allowedEmails?: string[] }} rules
+ */
+export function isEmailAllowed(email, { allowedEmailDomains = [], allowedEmails = [] }) {
+  if (allowedEmailDomains.length === 0) return true;
+  const domain = email.slice(email.lastIndexOf("@") + 1);
+  return allowedEmailDomains.includes(domain) || allowedEmails.includes(email);
+}
+
+function extractIdentityClaims(payload, rules) {
   if (typeof payload.email !== "string" || payload.email.trim() === "") {
     return { ok: false, reason: "MISSING_CLAIMS" };
   }
@@ -311,11 +324,8 @@ function extractIdentityClaims(payload, allowedEmailDomains) {
   }
 
   const email = payload.email.trim().toLowerCase();
-  if (allowedEmailDomains.length > 0) {
-    const domain = email.split("@")[1] ?? "";
-    if (!allowedEmailDomains.includes(domain)) {
-      return { ok: false, reason: "DISALLOWED_DOMAIN" };
-    }
+  if (!isEmailAllowed(email, rules)) {
+    return { ok: false, reason: "DISALLOWED_DOMAIN" };
   }
 
   const name =
@@ -348,6 +358,7 @@ function extractIdentityClaims(payload, allowedEmailDomains) {
  * @param {{
  *   clientIds: string[],
  *   allowedEmailDomains?: string[],
+ *   allowedEmails?: string[],
  *   getJwks?: (opts?: { forceRefresh?: boolean }) => Promise<any[]>,
  *   nowMs?: number,
  * }} options
@@ -357,6 +368,7 @@ export async function verifyGoogleIdToken(
   {
     clientIds,
     allowedEmailDomains = [],
+    allowedEmails = [],
     getJwks = (opts) => getGoogleJwks({ ...opts, nowMs }),
     nowMs = Date.now(),
   }
@@ -386,7 +398,7 @@ export async function verifyGoogleIdToken(
     return { ok: false, reason: "MISSING_CLAIMS" };
   }
 
-  return extractIdentityClaims(payload, allowedEmailDomains);
+  return extractIdentityClaims(payload, { allowedEmailDomains, allowedEmails });
 }
 
 /**
@@ -397,6 +409,7 @@ export async function verifyGoogleIdToken(
  * @param {{
  *   projectId: string,
  *   allowedEmailDomains?: string[],
+ *   allowedEmails?: string[],
  *   allowedProviders?: string[],
  *   getJwks?: (opts?: { forceRefresh?: boolean }) => Promise<any[]>,
  *   nowMs?: number,
@@ -407,6 +420,7 @@ export async function verifyFirebaseIdToken(
   {
     projectId,
     allowedEmailDomains = [],
+    allowedEmails = [],
     allowedProviders = ["google.com"],
     getJwks = (opts) => getFirebaseJwks({ ...opts, nowMs }),
     nowMs = Date.now(),
@@ -463,5 +477,5 @@ export async function verifyFirebaseIdToken(
     }
   }
 
-  return extractIdentityClaims(payload, allowedEmailDomains);
+  return extractIdentityClaims(payload, { allowedEmailDomains, allowedEmails });
 }

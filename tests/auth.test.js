@@ -205,6 +205,8 @@ describe("auth.config", () => {
     });
     assert.deepEqual(cfg.googleClientIds, ["id1", "id2"]);
     assert.deepEqual(cfg.allowedEmailDomains, ["nith.ac.in", "gmail.com"]);
+    assert.deepEqual(cfg.allowedEmails, []);
+    assert.deepEqual(loadAuthConfig({ NODE_ENV: "test", ALLOWED_EMAILS: " A@gmail.com, " }).allowedEmails, ["a@gmail.com"]);
   });
 });
 
@@ -304,6 +306,18 @@ describe("jwt & Google ID token verification", () => {
       }
     );
     assert.equal(wrongDomain.reason, "DISALLOWED_DOMAIN");
+
+    // One address can be let in from outside the domains, and nobody else.
+    for (const [email, ok] of [["Reviewer@gmail.com", true], ["reviewer@gmail.com.evil.com", false], ["xreviewer@gmail.com", false]]) {
+      const res = await verifyGoogleIdToken(signFakeGoogleIdToken({ ...baseClaims, email }), {
+        clientIds: [CLIENT_ID],
+        allowedEmailDomains: ["nith.ac.in"],
+        allowedEmails: ["reviewer@gmail.com"],
+        getJwks,
+        nowMs: T0,
+      });
+      assert.equal(res.ok, ok, email);
+    }
 
     const unknownKid = await verifyGoogleIdToken(
       signFakeGoogleIdToken(baseClaims, { kid: "rotated-kid" }),

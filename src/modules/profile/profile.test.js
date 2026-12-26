@@ -35,6 +35,7 @@ async function cleanDatabase() {
     // Checked here because Vitest still runs afterAll when beforeAll fails.
     assertTestDatabase();
     // Delete in FK-safe order (no triggers, explicit Restrict FKs).
+    await prisma.eventFeedback.deleteMany();
     await prisma.pointsLedger.deleteMany();
     await prisma.attendance.deleteMany();
     await prisma.qrSession.deleteMany();
@@ -613,5 +614,83 @@ describe("Verified students cannot change their roll number", () => {
             const user = await make(status, roll);
             expect((await patch(user, { rollNumber: `${roll}X` })).status).toBe(200);
         }
+    });
+});
+
+describe("DELETE /api/v1/profile/me", () => {
+    beforeEach(cleanDatabase);
+    afterAll(cleanDatabase);
+    const remove = (user) =>
+        request(app).delete("/api/v1/profile/me").set("x-dev-user-id", user.id);
+
+    it("removes everything personal and keeps the event totals", async () => {
+        const host = await createUser({ role: "ORGANIZER" });
+        const user = await createUser({ passwordHash: "hash", lastLoginAt: new Date() });
+        const club = await prisma.club.create({ data: { name: `Club ${Date.now()}` } });
+        const event = await prisma.event.create({
+            data: {
+                title: "Talk",
+                createdById: host.id,
+                status: "PUBLISHED",
+                startTime: new Date(Date.now() - 7200_000),
+                endTime: new Date(Date.now() - 3600_000),
+            },
+        });
+        const userId = user.id;
+        await prisma.studentProfile.create({ data: { userId, rollNumber: "25BCS999" } });
+        await prisma.clubMembership.create({ data: { userId, clubId: club.id } });
+        await prisma.eventOrganizer.create({ data: { userId, eventId: event.id } });
+        await prisma.refreshToken.create({
+            data: { userId, tokenHash: "t".repeat(64), expiresAt: new Date(Date.now() + 1e6), userAgent: "Phone" },
+        });
+        await prisma.eventFeedback.create({ data: { userId, eventId: event.id, rating: 9, comment: "Hi" } });
+        const qr = await prisma.qrSession.create({
+            data: { eventId: event.id, tokenHash: `hash-${event.id}`, createdById: host.id, expiresAt: event.endTime, createdAt: event.startTime },
+        });
+        await prisma.attendance.create({
+            data: { userId, eventId: event.id, qrSessionId: qr.id, deviceHash: "device" },
+        });
+
+        expect((await remove(user)).status).toBe(200);
+
+        const row = await prisma.user.findUnique({
+            where: { id: userId },
+            include: { studentProfile: true, memberships: true, organizerOf: true, refreshTokens: true, feedback: true, attendances: true },
+        });
+        expect(row).toMatchObject({
+            name: "Deleted user",
+            googleSub: null,
+            passwordHash: null,
+            pictureUrl: null,
+            lastLoginAt: null,
+            isActive: false,
+            studentProfile: null,
+            memberships: [],
+            organizerOf: [],
+            refreshTokens: [],
+            feedback: [],
+        });
+        expect(row.deletedAt).not.toBeNull();
+        expect(JSON.stringify(row)).not.toContain(user.email);
+        expect(row.attendances).toHaveLength(1);
+        expect(row.attendances[0].deviceHash).toBeNull();
+
+        // The account is over, and the same person can start again.
+        expect((await remove(user)).status).toBe(403);
+        await createUser({ email: user.email, googleSub: user.googleSub });
+    });
+
+    it("keeps the last admin", async () => {
+        const first = await createUser({ role: "ADMIN" });
+        const blocked = await remove(first);
+        expect(blocked.status).toBe(409);
+        expect(blocked.body.message).toContain("only admin");
+
+        await createUser({ role: "ADMIN" });
+        expect((await remove(first)).status).toBe(200);
+    });
+
+    it("needs a signed-in user", async () => {
+        expect((await request(app).delete("/api/v1/profile/me")).status).toBe(401);
     });
 });

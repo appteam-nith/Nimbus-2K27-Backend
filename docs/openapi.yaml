@@ -437,6 +437,16 @@ paths:
           description: Updated profile
         "409":
           description: Roll number already in use
+    delete:
+      tags: [Profile]
+      summary: Delete the signed-in user's account for good
+      security:
+        - BearerAuth: []
+      responses:
+        "200":
+          description: Account deleted and all sessions ended
+        "409":
+          description: The user is the only admin
 
   /profile/me/memberships:
     get:

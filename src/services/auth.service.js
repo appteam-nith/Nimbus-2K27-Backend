@@ -5,6 +5,7 @@ import { HttpError } from "../utils/httpError.js";
 import {
   generateRefreshToken,
   hashRefreshToken,
+  isEmailAllowed,
   signAccessToken,
   verifyFirebaseIdToken,
   verifyGoogleIdToken,
@@ -383,11 +384,13 @@ export function createAuthService({
         ? await verifyFirebaseToken(idToken, {
             projectId: config.firebaseProjectId,
             allowedEmailDomains: config.allowedEmailDomains,
+            allowedEmails: config.allowedEmails,
             nowMs: currentTime.getTime(),
           })
         : await verifyGoogleToken(idToken, {
             clientIds: config.googleClientIds,
             allowedEmailDomains: config.allowedEmailDomains,
+            allowedEmails: config.allowedEmails,
             nowMs: currentTime.getTime(),
           });
 
@@ -539,11 +542,7 @@ export function createAuthService({
         );
       }
 
-      const domain = email.slice(email.lastIndexOf("@") + 1);
-      if (
-        config.allowedEmailDomains.length > 0 &&
-        !config.allowedEmailDomains.includes(domain)
-      ) {
+      if (!isEmailAllowed(email, config)) {
         throw new AuthError(
           403,
           "DISALLOWED_EMAIL_DOMAIN",

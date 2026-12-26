@@ -26,6 +26,7 @@ function readPositiveInt(raw, name, fallback) {
  *   GOOGLE_CLIENT_IDS           comma-separated OAuth client IDs (Web/Android/iOS)
  *   FIREBASE_PROJECT_ID         Firebase project ID (when set, /auth/google verifies Firebase ID tokens)
  *   ALLOWED_EMAIL_DOMAINS       optional comma-separated domain whitelist (e.g. nith.ac.in)
+ *   ALLOWED_EMAILS              optional single addresses allowed besides the domains
  *   POINTS_ADMIN_EMAIL / ADMIN_EMAIL
  *                               admin addresses that can NOT be self-registered by email
  *                               sign-up (create them with `npm run seed:admin`)
@@ -76,6 +77,11 @@ export function loadAuthConfig(env = process.env) {
     .map((v) => v.trim().toLowerCase())
     .filter(Boolean);
 
+  const allowedEmails = (env.ALLOWED_EMAILS ?? "")
+    .split(",")
+    .map((v) => v.trim().toLowerCase())
+    .filter(Boolean);
+
   const reservedEmails = [env.POINTS_ADMIN_EMAIL, env.ADMIN_EMAIL]
     .map((v) => (v ?? "").trim().toLowerCase())
     .filter(Boolean);
@@ -90,6 +96,7 @@ export function loadAuthConfig(env = process.env) {
     googleClientIds,
     firebaseProjectId,
     allowedEmailDomains,
+    allowedEmails,
     issuer: "nimbus-backend",
   });
 }
