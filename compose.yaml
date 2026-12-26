@@ -1,0 +1,35 @@
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: nimbus
+    ports:
+      # 5433 on your PC, so it does not clash with a locally installed PostgreSQL
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - db_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d nimbus"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    env_file: .env
+    environment:
+      # "db" is the database service name; this overrides the value in .env
+      DATABASE_URL: postgresql://postgres:postgres@db:5432/nimbus?schema=public
+      PORT: 3000
+    ports:
+      - "3000:3000"
+
+volumes:
+  db_data:

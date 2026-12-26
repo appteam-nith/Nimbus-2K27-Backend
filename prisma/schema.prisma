@@ -1,0 +1,408 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Get a free hosted Postgres database in seconds: `npx create-db`
+
+// Nimbus 2K27 - schema generated from the Figma ERD "Nimbus 2K27 ERD v3" (Prisma 7 + PostgreSQL)
+//
+// Conventions agreed in response to Member 5's issues:
+//  * ALL ids are UUID strings (@db.Uuid). No BigInt anywhere, so res.json() never
+//    hits "Do not know how to serialize a BigInt". Flutter parses ids as String.
+//  * ALL timestamps are timestamptz (UTC).
+//  * DB table/column names are snake_case via @map/@@map; Prisma fields are camelCase.
+//  * Events are NEVER deleted. Use status = 'cancelled'. FKs that point at events use
+//    onDelete: Restrict, so history (attendance, points) can never be orphaned.
+//  * NO database triggers. CHECK constraints and partial indexes that Prisma cannot
+//    express are written as raw SQL inside prisma/migrations.
+
+// NOTE: the team's working copy uses "prisma-client-js", so that is kept here. The Prisma 7 docs
+// in the repo call it the legacy generator and recommend "prisma-client" (which emits TypeScript).
+// The ERD does not decide this; confirm with the team and test that the generated client imports
+// in this ESM project before relying on it.
+generator client {
+  provider = "prisma-client-js"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ---------------------------------------------------------------- enums
+
+enum UserRole {
+  STUDENT   @map("student")
+  ORGANIZER @map("organizer")
+  ADMIN     @map("admin")
+
+  @@map("user_role")
+}
+
+enum EventStatus {
+  DRAFT     @map("draft")
+  PUBLISHED @map("published")
+  CANCELLED @map("cancelled")
+
+  @@map("event_status")
+}
+
+enum MembershipStatus {
+  PENDING  @map("pending")
+  ACTIVE   @map("active")
+  INACTIVE @map("inactive")
+
+  @@map("membership_status")
+}
+
+enum ClubMemberRole {
+  MEMBER @map("member")
+  LEAD   @map("lead")
+
+  @@map("club_member_role")
+}
+
+enum EventPointTier {
+  SMALL    @map("small")
+  STANDARD @map("standard")
+  FLAGSHIP @map("flagship")
+
+  @@map("event_point_tier")
+}
+
+enum PointsReason {
+  ATTENDANCE   @map("attendance")
+  WINNER_BONUS @map("winner_bonus")
+  CORRECTION   @map("correction")
+  REVERSAL     @map("reversal")
+
+  @@map("points_reason")
+}
+
+enum ClubLeaderboardAction {
+  ADD_CLUB     @map("add_club")
+  REMOVE_CLUB  @map("remove_club")
+  EDIT_POINTS  @map("edit_points")
+  REORDER_TIED @map("reorder_tied")
+
+  @@map("club_leaderboard_action")
+}
+
+enum VerificationStatus {
+  UNVERIFIED @map("unverified")
+  PENDING    @map("pending")
+  VERIFIED   @map("verified")
+
+  @@map("verification_status")
+}
+
+// ---------------------------------------------------------------- identity
+
+model User {
+  id            String    @id @default(uuid()) @db.Uuid
+  googleSub     String?   @unique @map("google_sub")
+  email         String    @unique
+  passwordHash  String?   @map("password_hash")
+  emailVerified Boolean   @default(false) @map("email_verified")
+  name          String
+  pictureUrl    String?   @map("picture_url")
+  role          UserRole  @default(STUDENT)
+  isActive      Boolean   @default(true) @map("is_active")
+  tokenVersion  Int       @default(0) @map("token_version")
+  lastLoginAt   DateTime? @map("last_login_at") @db.Timestamptz(3)
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt     DateTime? @map("deleted_at") @db.Timestamptz(3)
+
+  studentProfile        StudentProfile?
+  refreshTokens         RefreshToken[]
+  emailCodes            EmailCode[]
+  memberships           ClubMembership[]
+  eventsCreated         Event[]                @relation("EventCreator")
+  organizerOf           EventOrganizer[]       @relation("OrganizerUser")
+  organizersAdded       EventOrganizer[]       @relation("OrganizerAssigner")
+  qrSessionsCreated     QrSession[]            @relation("QrCreator")
+  qrSessionsRevoked     QrSession[]            @relation("QrRevoker")
+  attendances           Attendance[]
+  pointsReceived        PointsLedger[]         @relation("LedgerRecipient")
+  pointsAwarded         PointsLedger[]         @relation("LedgerAwarder")
+  clubLeaderboardAudits ClubLeaderboardAudit[] @relation("LeaderboardAuditAdmin")
+  clubRankingsUpdated   EventClubRanking[]     @relation("RankingUpdater")
+  feedback              EventFeedback[]
+
+  @@map("users")
+}
+
+model StudentProfile {
+  userId             String             @id @map("user_id") @db.Uuid
+  rollNumber         String?            @unique @map("roll_number")
+  department         String?
+  yearOfStudy        Int?               @map("year_of_study")
+  verificationStatus VerificationStatus @default(UNVERIFIED) @map("verification_status")
+  createdAt          DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt          DateTime           @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("student_profiles")
+}
+
+model RefreshToken {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  tokenHash String    @unique @map("token_hash")
+  expiresAt DateTime  @map("expires_at") @db.Timestamptz(3)
+  revokedAt DateTime? @map("revoked_at") @db.Timestamptz(3)
+  rotatedAt DateTime? @map("rotated_at") @db.Timestamptz(3)
+  userAgent String?   @map("user_agent")
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId]) // issue 6: Member 3's lookups by user
+  @@index([expiresAt])
+  @@map("refresh_tokens")
+}
+
+// One live verification / password-reset code per user and purpose (stored as an HMAC).
+model EmailCode {
+  userId          String   @map("user_id") @db.Uuid
+  purpose         String
+  codeHash        String   @map("code_hash")
+  expiresAt       DateTime @map("expires_at") @db.Timestamptz(3)
+  attempts        Int      @default(0)
+  sentAt          DateTime @map("sent_at") @db.Timestamptz(3)
+  windowStartedAt DateTime @map("window_started_at") @db.Timestamptz(3)
+  sendsInWindow   Int      @default(1) @map("sends_in_window")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, purpose])
+  @@map("email_codes")
+}
+
+// ---------------------------------------------------------------- clubs
+
+model Club {
+  id            String    @id @default(uuid()) @db.Uuid
+  name          String    @unique
+  description   String?
+  logoUrl       String?   @map("logo_url")
+  tieBreakOrder Int       @default(0) @map("tie_break_order")
+  isActive      Boolean   @default(true) @map("is_active")
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt     DateTime? @map("deleted_at") @db.Timestamptz(3)
+
+  memberships       ClubMembership[]
+  events            Event[]
+  leaderboardAudits ClubLeaderboardAudit[]
+  eventRankings     EventClubRanking[]
+
+  @@map("clubs")
+}
+
+model ClubMembership {
+  id         String           @id @default(uuid()) @db.Uuid
+  clubId     String           @map("club_id") @db.Uuid
+  userId     String           @map("user_id") @db.Uuid
+  status     MembershipStatus @default(ACTIVE)
+  memberRole ClubMemberRole   @default(MEMBER) @map("member_role")
+  joinedAt   DateTime         @default(now()) @map("joined_at") @db.Timestamptz(3)
+  leftAt     DateTime?        @map("left_at") @db.Timestamptz(3)
+  createdAt  DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime         @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  club Club @relation(fields: [clubId], references: [id], onDelete: Restrict)
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@unique([clubId, userId])
+  @@index([userId, status])
+  @@index([clubId, status])
+  @@map("club_memberships")
+}
+
+// ---------------------------------------------------------------- events
+// Issue 2: exact definition of the events table.
+// Columns: id, title, description, venue, start_time, end_time,
+//          attendance_opens_at, attendance_closes_at, status, club_id,
+//          created_by_id, published_at, cancelled_at, created_at, updated_at.
+// Issue 4: no deleted_at. Events are cancelled, never deleted.
+
+model Event {
+  id                 String      @id @default(uuid()) @db.Uuid
+  title              String
+  type               String?
+  description        String?
+  venue              String?
+  startTime          DateTime    @map("start_time") @db.Timestamptz(3)
+  endTime            DateTime    @map("end_time") @db.Timestamptz(3)
+  attendanceOpensAt  DateTime?   @map("attendance_opens_at") @db.Timestamptz(3)
+  attendanceClosesAt DateTime?      @map("attendance_closes_at") @db.Timestamptz(3)
+  pointTier          EventPointTier @default(STANDARD) @map("point_tier")
+  status             EventStatus    @default(DRAFT)
+  clubId             String?     @map("club_id") @db.Uuid
+  createdById        String      @map("created_by_id") @db.Uuid
+  publishedAt        DateTime?   @map("published_at") @db.Timestamptz(3)
+  cancelledAt        DateTime?   @map("cancelled_at") @db.Timestamptz(3)
+  createdAt          DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt          DateTime    @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  club         Club?              @relation(fields: [clubId], references: [id], onDelete: SetNull)
+  createdBy    User               @relation("EventCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  organizers   EventOrganizer[]
+  qrSessions   QrSession[]
+  attendances  Attendance[]
+  pointsLedger PointsLedger[]
+  clubRankings EventClubRanking[]
+  feedback     EventFeedback[]
+
+  @@index([status, startTime, id]) // issue 3: (status, start_time) + id for stable cursor paging
+  @@index([createdById])
+  @@index([clubId])
+  @@map("events")
+}
+
+model EventOrganizer {
+  eventId      String   @map("event_id") @db.Uuid
+  userId       String   @map("user_id") @db.Uuid
+  assignedById String?  @map("assigned_by_id") @db.Uuid
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  event      Event @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  user       User  @relation("OrganizerUser", fields: [userId], references: [id], onDelete: Cascade)
+  assignedBy User? @relation("OrganizerAssigner", fields: [assignedById], references: [id], onDelete: SetNull)
+
+  @@id([eventId, userId])
+  @@index([userId])
+  @@map("event_organizers")
+}
+
+// Per-event club leaderboard (ranking only, no points, no overall club board)
+model EventClubRanking {
+  id          String   @id @default(uuid()) @db.Uuid
+  eventId     String   @map("event_id") @db.Uuid
+  clubId      String   @map("club_id") @db.Uuid
+  rank        Int
+  updatedById String   @map("updated_by_id") @db.Uuid
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  event     Event @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  club      Club  @relation(fields: [clubId], references: [id], onDelete: Restrict)
+  updatedBy User  @relation("RankingUpdater", fields: [updatedById], references: [id], onDelete: Restrict)
+
+  @@unique([eventId, clubId])
+  @@unique([eventId, rank])
+  @@index([eventId, rank])
+  @@map("event_club_rankings")
+}
+
+// ---------------------------------------------------------------- QR + attendance
+
+model QrSession {
+  id          String    @id @default(uuid()) @db.Uuid
+  eventId     String    @map("event_id") @db.Uuid
+  tokenHash   String    @unique @map("token_hash")
+  createdById String    @map("created_by_id") @db.Uuid
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  expiresAt   DateTime  @map("expires_at") @db.Timestamptz(3)
+  revokedAt   DateTime? @map("revoked_at") @db.Timestamptz(3)
+  revokedById String?   @map("revoked_by_id") @db.Uuid
+
+  event       Event        @relation(fields: [eventId], references: [id], onDelete: Restrict)
+  createdBy   User         @relation("QrCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  revokedBy   User?        @relation("QrRevoker", fields: [revokedById], references: [id], onDelete: Restrict)
+  attendances Attendance[]
+
+  @@index([eventId, expiresAt])
+  @@map("qr_sessions")
+}
+
+model Attendance {
+  id          String   @id @default(uuid()) @db.Uuid
+  eventId     String   @map("event_id") @db.Uuid
+  userId      String   @map("user_id") @db.Uuid
+  qrSessionId String   @map("qr_session_id") @db.Uuid
+  deviceHash  String?  @map("device_hash")
+  markedAt    DateTime @default(now()) @map("marked_at") @db.Timestamptz(3)
+
+  event     Event          @relation(fields: [eventId], references: [id], onDelete: Restrict)
+  user      User           @relation(fields: [userId], references: [id], onDelete: Restrict)
+  qrSession QrSession      @relation(fields: [qrSessionId], references: [id], onDelete: Restrict)
+  points    PointsLedger[]
+
+  @@unique([eventId, userId]) // DB-level duplicate-scan guard
+  @@index([eventId, markedAt(sort: Desc)])
+  @@index([userId, markedAt(sort: Desc)])
+  @@index([qrSessionId])
+  @@map("attendance")
+}
+
+// ---------------------------------------------------------------- points
+
+// Student-only, append-only. Never UPDATE or DELETE rows; corrections are new negative rows.
+model PointsLedger {
+  id              String       @id @default(uuid()) @db.Uuid
+  userId          String       @map("user_id") @db.Uuid
+  amount          Int
+  reason          PointsReason
+  note            String?
+  eventId         String?      @map("event_id") @db.Uuid
+  attendanceId    String?      @map("attendance_id") @db.Uuid
+  awardedById     String?      @map("awarded_by_id") @db.Uuid
+  reversesEntryId String?      @unique @map("reverses_entry_id") @db.Uuid
+  idempotencyKey  String?      @unique @map("idempotency_key")
+  createdAt       DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  // Issue 4: explicit ON DELETE RESTRICT on every FK into history tables.
+  user          User          @relation("LedgerRecipient", fields: [userId], references: [id], onDelete: Restrict)
+  event         Event?        @relation(fields: [eventId], references: [id], onDelete: Restrict)
+  attendance    Attendance?   @relation(fields: [attendanceId], references: [id], onDelete: Restrict)
+  awardedBy     User?         @relation("LedgerAwarder", fields: [awardedById], references: [id], onDelete: Restrict)
+  reversesEntry PointsLedger? @relation("LedgerReversal", fields: [reversesEntryId], references: [id], onDelete: Restrict)
+  reversedBy    PointsLedger? @relation("LedgerReversal")
+
+  @@index([userId, createdAt(sort: Desc)])
+  @@index([eventId]) // issue 6
+  @@index([attendanceId])
+  @@map("points_ledger")
+}
+
+model ClubLeaderboardAudit {
+  id             String                @id @default(uuid()) @db.Uuid
+  clubId         String                @map("club_id") @db.Uuid
+  adminId        String                @map("admin_id") @db.Uuid
+  action         ClubLeaderboardAction
+  previousPoints Int?                  @map("previous_points")
+  newPoints      Int?                  @map("new_points")
+  previousOrder  Int?                  @map("previous_order")
+  newOrder       Int?                  @map("new_order")
+  note           String?
+  createdAt      DateTime              @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  club  Club @relation(fields: [clubId], references: [id], onDelete: Restrict)
+  admin User @relation("LeaderboardAuditAdmin", fields: [adminId], references: [id], onDelete: Restrict)
+
+  @@index([clubId, createdAt(sort: Desc)])
+  @@index([adminId, createdAt(sort: Desc)])
+  @@map("club_leaderboard_audits")
+}
+
+// ---------------------------------------------------------------- feedback
+
+model EventFeedback {
+  id        String   @id @default(uuid()) @db.Uuid
+  eventId   String   @map("event_id") @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  rating    Int
+  options   String[]
+  comment   String?
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  event Event @relation(fields: [eventId], references: [id], onDelete: Restrict)
+  user  User  @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@unique([eventId, userId])
+  @@index([userId])
+  @@map("event_feedback")
+}
