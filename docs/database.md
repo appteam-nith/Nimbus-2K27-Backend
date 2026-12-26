@@ -2,7 +2,7 @@
 
 PostgreSQL schema, migrations, seeding and local reset runbook (Prisma 7, config in `prisma7.config.ts`).
 
-**Synced through migration:** `20261227100000_feedback_points`. The source of truth is `prisma/schema.prisma` plus the SQL in `prisma/migrations/`.
+**Synced through migration:** `20261227110100_sign_in_points_for_existing_users`. The source of truth is `prisma/schema.prisma` plus the SQL in `prisma/migrations/`.
 
 ## Conventions
 
@@ -90,12 +90,12 @@ The image `docs/erd/nimbus-erd.png` matches this schema. The Figma board is olde
 | `membership_status` | `pending`, `active`, `inactive` |
 | `club_member_role` | `member`, `lead` |
 | `verification_status` | `unverified`, `pending`, `verified` |
-| `points_reason` | `attendance`, `winner_bonus`, `correction`, `reversal`, `feedback` |
+| `points_reason` | `attendance`, `winner_bonus`, `correction`, `reversal`, `feedback`, `sign_in` |
 | `club_leaderboard_action` | `add_club`, `remove_club`, `edit_points`, `reorder_tied` |
 
 ## Points and leaderboards
 
-- Attendance awards 15 points. Feedback awards 10 points, once per event. Winner bonuses depend on `point_tier` (pool / solo cap): small 60 / 45, standard 120 / 90, flagship 180 / 135.
+- Attendance awards 15 points. Feedback awards 10 points, once per event. The first sign-in awards 10 points, once per account. Winner bonuses depend on `point_tier` (pool / solo cap): small 60 / 45, standard 120 / 90, flagship 180 / 135.
 - A student's total is the sum of their `points_ledger` rows. Corrections are new rows, never edits.
 - There is one overall **club** leaderboard, ordered by admins through `clubs.tie_break_order`. Clubs have no points.
 - The student leaderboard (`GET /api/v1/leaderboards/students`) ranks active `STUDENT` and `ORGANIZER` users by their net `points_ledger` sum (admins excluded).
@@ -121,6 +121,8 @@ ADMIN_EMAIL=you@example.com ADMIN_PASSWORD='12+ characters' npm run seed:admin
 7. `20261223190000_add_user_token_version`: `users.token_version`
 8. `20261225173000_add_event_feedback`: `event_feedback` table with rating check (1..10) and unique `(event_id, user_id)`
 9. `20261227100000_feedback_points`: `feedback` value in `points_reason`
+10. `20261227110000_sign_in_points`: `sign_in` value in `points_reason`
+11. `20261227110100_sign_in_points_for_existing_users`: the same points for accounts that signed in before
 
 > Never edit an applied migration. Create a new one with `npx prisma migrate dev --name <change>` (add `--create-only` when you need raw SQL constraints).
 
