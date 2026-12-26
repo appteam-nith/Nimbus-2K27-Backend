@@ -111,7 +111,7 @@ The device ID is **required** (4-128 characters). Without it the scan returns `4
 * **Reverse points (admin):** `POST /points/:entryId/reverse` for an entry with `reversible: true`.
 * **My Points History (Student):** `GET /points/me?limit=20&offset=0`.
 * **Students Leaderboard (signed in):** `GET /leaderboards/students?limit=20&offset=0`
-  * Returns `items[]` with `rank`, `userId`, `name`, `pictureUrl`, `totalPoints`, `attendancePoints`, `winnerPoints`.
+  * Returns `items[]` with `rank`, `userId`, `name`, `pictureUrl`, `totalPoints`, `attendancePoints`, `winnerPoints`, `feedbackPoints`.
   * `me` is your own entry, or `null` if you have no points. Also returns `pagination`.
 
 ---
@@ -135,7 +135,7 @@ When `studentProfile.verificationStatus` is `VERIFIED`, show the roll number as 
 ## 7. Event Feedback & CSV Export
 
 * **Pending feedback:** `GET /feedback/pending` (signed in) returns `{ "items": [{ "eventId", "title", "endTime" }] }` for ended published events the student attended with no feedback yet (newest ended first).
-* **Submit feedback:** `POST /events/:eventId/feedback` with `{ "rating": 1..10, "options"?: [...], "comment"?: "<=500 chars" }` returns `201` with `{ "id", "eventId", "submittedAt" }`. Errors always include `code` (`INVALID_FEEDBACK`, `NOT_ATTENDED`, `EVENT_NOT_FOUND`, `EVENT_NOT_ENDED`, `EVENT_CANCELLED`, `FEEDBACK_ALREADY_SUBMITTED`, `RATE_LIMITED`).
+* **Submit feedback:** `POST /events/:eventId/feedback` with `{ "rating": 1..10, "options"?: [...], "comment"?: "<=500 chars" }` returns `201` with `{ "id", "eventId", "submittedAt", "pointsAwarded" }`. The student gets 10 points, once per event. Only someone who checked in can submit (`403 NOT_ATTENDED`). Errors always include `code` (`INVALID_FEEDBACK`, `NOT_ATTENDED`, `EVENT_NOT_FOUND`, `EVENT_NOT_ENDED`, `EVENT_CANCELLED`, `FEEDBACK_ALREADY_SUBMITTED`, `RATE_LIMITED`).
 * **Export CSV (organizer / admin):** `GET /events/:eventId/attendance/export` returns `text/csv` with columns `name,email,roll_number,department,year_of_study,marked_at,points,rating,feedback_options,comment` (`marked_at` in IST, `feedback_options` joined with `;`, formulas escaped with `'`).
 * **END EVENT:** Updating `endTime` to the current time on an ongoing published event via `PATCH /events/:id` is allowed (5-minute tolerance for clock/network latency) and revokes live QR sessions.
 * **Clubs:** an organizer creates events only for a club they lead (`403 NOT_YOUR_CLUB`), an admin for any club. An organizer with no club gets `403 NO_CLUB`; the app team links them on the user's page. Without `clubId`, an organizer of one club gets that club.

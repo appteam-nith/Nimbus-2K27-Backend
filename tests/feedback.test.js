@@ -64,10 +64,19 @@ function makeDb() {
   ];
 
   const feedback = [];
+  const ledger = [];
   let seq = 1;
 
-  return {
+  const db = {
     _feedback: feedback,
+    _ledger: ledger,
+    $transaction: (run) => run(db),
+    pointsLedger: {
+      async create({ data }) {
+        ledger.push(data);
+        return data;
+      },
+    },
     event: {
       async findUnique({ where }) {
         return events.get(where.id) ?? null;
@@ -115,6 +124,7 @@ function makeDb() {
       },
     },
   };
+  return db;
 }
 
 describe("feedback.validator", () => {
@@ -211,11 +221,18 @@ describe("feedback.service", () => {
     );
     assert.equal(created.eventId, ENDED_1);
     assert.equal(created.submittedAt, NOW.toISOString());
+    assert.equal(created.pointsAwarded, 10);
 
     // Duplicate -> 409 FEEDBACK_ALREADY_SUBMITTED
     await assert.rejects(
       service.submitFeedback(ENDED_1, { rating: 7, options: [], comment: null }, { id: STUDENT_1 }),
       isErr(409, "FEEDBACK_ALREADY_SUBMITTED")
+    );
+
+    // Only the one accepted feedback earned points
+    assert.deepEqual(
+      db._ledger.map((e) => [e.userId, e.eventId, e.amount, e.reason]),
+      [[STUDENT_1, ENDED_1, 10, "FEEDBACK"]]
     );
 
     // Pending after submission no longer includes ENDED_1

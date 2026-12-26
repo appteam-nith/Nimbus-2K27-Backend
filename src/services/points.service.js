@@ -2,6 +2,7 @@ import { HttpError } from "../utils/httpError.js";
 import { canManageEvent } from "./qr.service.js";
 
 export const ATTENDANCE_POINTS = 15;
+export const FEEDBACK_POINTS = 10;
 export const MINIMUM_WINNER_FLOOR = 15;
 export const SOLO_CAP_RATIO = 0.75;
 
@@ -180,6 +181,28 @@ export async function awardAttendancePoints(tx, { attendance, userId, eventId, e
     pointsAwarded: entry.amount,
     ledgerEntryId: entry.id,
   };
+}
+
+/**
+ * Awards the feedback points inside the transaction that saves the feedback.
+ * One feedback per event and user means the points come once too.
+ *
+ * @param {any} tx
+ * @param {{ userId: string, event: { id: string, title: string } }} ctx
+ * @returns {Promise<number>} the points awarded
+ */
+export async function awardFeedbackPoints(tx, { userId, event }) {
+  await tx.pointsLedger.create({
+    data: {
+      userId,
+      amount: FEEDBACK_POINTS,
+      reason: "FEEDBACK",
+      note: `Feedback: ${event.title}`,
+      eventId: event.id,
+      idempotencyKey: `feedback:${event.id}:${userId}`,
+    },
+  });
+  return FEEDBACK_POINTS;
 }
 
 /**
