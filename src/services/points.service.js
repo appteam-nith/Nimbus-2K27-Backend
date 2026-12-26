@@ -3,6 +3,7 @@ import { canManageEvent } from "./qr.service.js";
 
 export const ATTENDANCE_POINTS = 15;
 export const FEEDBACK_POINTS = 10;
+export const SIGN_IN_POINTS = 10;
 export const MINIMUM_WINNER_FLOOR = 15;
 export const SOLO_CAP_RATIO = 0.75;
 
@@ -203,6 +204,28 @@ export async function awardFeedbackPoints(tx, { userId, event }) {
     },
   });
   return FEEDBACK_POINTS;
+}
+
+/**
+ * Awards the points for the first sign-in. The key makes later sign-ins, also two at
+ * the same moment, add nothing.
+ *
+ * @param {any} tx
+ * @param {string} userId
+ */
+export async function awardSignInPoints(tx, userId) {
+  await tx.pointsLedger.createMany({
+    data: [
+      {
+        userId,
+        amount: SIGN_IN_POINTS,
+        reason: "SIGN_IN",
+        note: "First sign-in",
+        idempotencyKey: `sign-in:${userId}`,
+      },
+    ],
+    skipDuplicates: true,
+  });
 }
 
 /**

@@ -128,6 +128,7 @@ function makeDb() {
         },
       };
     })(),
+    pointsLedger: { createMany: async () => ({ count: 1 }) },
     refreshToken: {
       async updateMany() {
        return { count: 0 };

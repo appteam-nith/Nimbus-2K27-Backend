@@ -25,7 +25,7 @@ expose a usable key. The payload is ~71 characters, small enough for an easy-to-
 ### Rotation and grace
 
 ```
-time ──►   |-------- step N (20s) --------|-------- step N+1 --------|
+time ──►   |-------- step N (15s) --------|-------- step N+1 --------|
 screen:    [ code N                       ][ code N+1                ]
 server:    [ code N accepted ... ... ... ... + grace (5s) ]
                                           [ code N+1 accepted ... ... ]
@@ -44,12 +44,11 @@ still inside its grace window is refused.
 | Variable | Default | Rules |
 |---|---|---|
 | `QR_SIGNING_SECRET` | none (required) | at least 32 characters, never committed. The server refuses to start without it. |
-| `QR_ROTATION_SECONDS` | `20` | 5 to 300 |
+| `QR_ROTATION_SECONDS` | `15` | 5 to 300 |
 | `QR_GRACE_SECONDS` | `5` | 0 up to `QR_ROTATION_SECONDS` |
 
 Generate a secret: `node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"`.
-The defaults (20 s / 5 s) are a starting point; confirm them with the team (QR refresh rules were an open
-item in the work-distribution plan).
+The team chose 15 seconds. With the grace time a code works for at most 20 seconds.
 
 ## Endpoints (all under `/api/v1`, all need a signed-in user via Member 3's `req.user`)
 
@@ -66,21 +65,21 @@ What the presenter screen shows now. Poll it; see "Presenter screen loop" below.
   "data": {
     "serverTime": "2026-12-21T10:00:07.500Z",
     "session": { "id": "…", "eventId": "…", "expiresAt": "2026-12-21T11:30:00.000Z" },
-    "rotationSeconds": 20,
+    "rotationSeconds": 15,
     "graceSeconds": 5,
     "code": {
       "payload": "v1.<sessionId>.<counter>.<mac>",
       "validFrom": "2026-12-21T10:00:00.000Z",
-      "rotatesAt": "2026-12-21T10:00:20.000Z",
-      "acceptedUntil": "2026-12-21T10:00:25.000Z"
+      "rotatesAt": "2026-12-21T10:00:15.000Z",
+      "acceptedUntil": "2026-12-21T10:00:20.000Z"
     },
     "next": {
       "payload": "v1.…",
-      "validFrom": "2026-12-21T10:00:20.000Z",
-      "rotatesAt": "2026-12-21T10:00:40.000Z",
-      "acceptedUntil": "2026-12-21T10:00:45.000Z"
+      "validFrom": "2026-12-21T10:00:15.000Z",
+      "rotatesAt": "2026-12-21T10:00:30.000Z",
+      "acceptedUntil": "2026-12-21T10:00:35.000Z"
     },
-    "refreshInMs": 12500
+    "refreshInMs": 7500
   }
 }
 ```
