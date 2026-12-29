@@ -60,8 +60,10 @@ The image `docs/erd/nimbus-erd.png` matches this schema. The Figma board is olde
 | Table | Columns | Rules |
 | --- | --- | --- |
 | `clubs` | `id`, `name`, `description`, `logo_url`, `tie_break_order`, `is_active`, `created_at`, `updated_at`, `deleted_at` | `name` unique, including removed clubs (re-adding one reactivates it). `tie_break_order` is the leaderboard position, starting at 0 |
+| `club_logos` | `club_id`, `data`, `updated_at` | One PNG file per club, at most 128 KB. `clubs.logo_url` holds its address |
 | `club_memberships` | `id`, `club_id`, `user_id`, `status`, `member_role`, `joined_at`, `left_at`, `created_at`, `updated_at` | One per club and user. `left_at` cannot be before `joined_at` |
-| `events` | `id`, `title`, `type`, `description`, `venue`, `start_time`, `end_time`, `attendance_opens_at`, `attendance_closes_at`, `point_tier`, `status`, `club_id`, `created_by_id`, `published_at`, `cancelled_at`, `created_at`, `updated_at` | End is after start. Attendance cannot close before it opens |
+| `events` | `id`, `title`, `type`, `description`, `venue`, `start_time`, `end_time`, `attendance_opens_at`, `attendance_closes_at`, `point_tier`, `status`, `club_id`, `created_by_id`, `published_at`, `cancelled_at`, `created_at`, `updated_at`, `poster_url` | End is after start. Attendance cannot close before it opens |
+| `event_posters` | `event_id`, `large`, `small`, `updated_at` | One poster per event as two WebP files, one for the event page and one for lists. `events.poster_url` holds its address |
 | `event_organizers` | `event_id`, `user_id`, `assigned_by_id`, `created_at` | Key is (`event_id`, `user_id`) |
 
 ### Attendance and points

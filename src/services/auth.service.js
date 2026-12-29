@@ -381,6 +381,14 @@ export function createAuthService({
 
   return {
     /**
+     * Whether an address may sign in at all. The app asks before the slow Google steps,
+     * so that a wrong account is refused at once. Sign-in itself checks again.
+     */
+    async checkEmail({ email }) {
+      return { allowed: isEmailAllowed(email, getConfig()) };
+    },
+
+    /**
      * Verifies a Flutter Google Sign-In ID token, creates or updates the user
      * keyed by stable `googleSub`, and issues access + refresh tokens.
      *
@@ -913,6 +921,7 @@ const defaultAuthService = createAuthService();
 
 export const loginWithGoogle = (...args) =>
   defaultAuthService.loginWithGoogle(...args);
+export const checkEmail = (...args) => defaultAuthService.checkEmail(...args);
 export const refreshSession = (...args) =>
   defaultAuthService.refreshSession(...args);
 export const logout = (...args) => defaultAuthService.logout(...args);

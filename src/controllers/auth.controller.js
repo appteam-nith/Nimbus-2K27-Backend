@@ -38,6 +38,7 @@ export function createAuthController(authService = defaultAuthService) {
   }
 
   return {
+    checkEmail: handle(validateEmailOnlyBody, "checkEmail"),
     verifyEmail: handle(validateVerifyEmailBody, "verifyEmail"),
     resendVerification: handle(validateEmailOnlyBody, "resendVerification"),
     forgotPassword: handle(validateEmailOnlyBody, "forgotPassword"),
@@ -166,6 +167,7 @@ export function createAuthController(authService = defaultAuthService) {
 const defaultController = createAuthController();
 
 export const googleLogin = defaultController.googleLogin;
+export const checkEmail = defaultController.checkEmail;
 export const register = defaultController.register;
 export const login = defaultController.login;
 export const refresh = defaultController.refresh;

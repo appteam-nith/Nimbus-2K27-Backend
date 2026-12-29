@@ -16,7 +16,7 @@ All responses follow a consistent JSON envelope:
 
 ## 1. Authentication (Email Sign-In + Token Refresh)
 
-The app signs in with Google through Firebase Auth: send the Firebase ID token from `user.getIdToken()` to `POST /auth/google` as `{ "idToken": "<firebase_id_token>" }`. It answers `503 GOOGLE_AUTH_NOT_CONFIGURED` until the backend sets `FIREBASE_PROJECT_ID`. (Without it, `GOOGLE_CLIENT_IDS` enables raw Google ID tokens instead.) Email sign-in also works.
+The app signs in with Google through Firebase Auth: send the Firebase ID token from `user.getIdToken()` to `POST /auth/google` as `{ "idToken": "<firebase_id_token>" }`. It answers `503 GOOGLE_AUTH_NOT_CONFIGURED` until the backend sets `FIREBASE_PROJECT_ID`. (Without it, `GOOGLE_CLIENT_IDS` enables raw Google ID tokens instead.) Email sign-in also works. `POST /auth/check-email` with `{ "email" }` answers `{ "allowed": true | false }`: ask it right after the account chooser to refuse a wrong account before the Firebase steps.
 
 1. **Sign up:** `POST /auth/register` with `{ "email", "password" (8-128 chars), "name" }` returns `201` and `{ "verificationRequired": true, "email" }`. There are **no tokens yet**. Show a code screen.
    Then `POST /auth/verify-email` with `{ "email", "password", "code", "name?" }` returns a session. The password and name sent here are the ones saved, so send what the user typed on the sign-up screen. `400 INVALID_CODE` means wrong or expired (60 minutes, 5 guesses). The code is **8 letters and digits**, so use a text keyboard; case does not matter. `POST /auth/resend-verification` `{ "email" }` sends another (at most once a minute, 5 an hour).
@@ -40,6 +40,8 @@ The app signs in with Google through Firebase Auth: send the Firebase ID token f
 * `GET /events?status=all&limit=20` (attach `Authorization: Bearer <token>` if signed in so `attendance.hasMarked` is populated).
 * Show the **Mark Attendance** button when `event.attendance.canMarkAttendance == true`.
 * Display `event.pointTier` (`small` / `standard` / `flagship` — winner pools of 60 / 120 / 180, with +15 attendance, 75% solo cap, and +15 minimum winner floor).
+* `event.posterUrl` is `null` or the poster of the event. Put the API address (`.../api/v1`) in front of it, and add `&size=small` in lists. It changes with every upload, so the picture can be cached for good.
+* Organizers and admins set a poster with `PUT /events/:id/poster` and a JPG or PNG file as the body (`Content-Type: image/jpeg` or `image/png`, at most 5 MB, best 1080 x 1350 pixels). `DELETE` on the same path removes it. A new event needs its id first: create it, send the poster, then publish.
 * Note: Showing/hiding the CTA is UX only; the backend enforces all rules on `POST /attendance/scan`.
 
 ---
@@ -105,6 +107,7 @@ The device ID is **required** (4-128 characters). Without it the scan returns `4
   * Move club up/down or to rank: `PATCH /leaderboards/clubs/:clubId/move` (`{ "direction": "up" | "down", "steps"?: 1 }` or `{ "position": 1 }`).
   * Set full/partial order: `PUT /leaderboards/clubs/order` (`{ "orderedClubIds": ["..."], "note?" }`; `/clubs/tie-order` also aliases this).
   * Remove club: `DELETE /leaderboards/clubs/:clubId`.
+  * Club picture (admin, or an organizer for the club they lead): `PUT /leaderboards/clubs/:clubId/logo` with a PNG file as the body (`Content-Type: image/png`, at most 128 KB and 512 x 512 pixels). `DELETE` on the same path removes it. An uploaded picture has a `logoUrl` that starts with `/`: put the API address (`.../api/v1`) in front of it. It changes with every upload, so the picture can be cached for good.
   * Audit history (no points): `GET /leaderboards/clubs/audit?limit=20&offset=0`.
 * **Winners (organizer or admin):** `GET /points/events/:eventId/results` returns the current `winners[]`. `POST` declares them once the event has ended, `PUT` replaces them.
 * **Users (admin):** `GET /admin/users?search=&role=&limit=&offset=`, `GET /admin/users/:userId/points`, `PATCH /admin/users/:userId/role` (`{ "role", "clubId"? }`, where `clubId` is the club an organizer runs events for), `PATCH /admin/users/:userId/status` (`{ "isActive" }`).

@@ -203,6 +203,22 @@ describe("Google sign-in with a student address", () => {
   });
 });
 
+describe("check-email", () => {
+  it("lets the college domain and single addresses in, and nobody else", async () => {
+    const service = createAuthService({
+      getConfig: () => ({
+        allowedEmailDomains: ["nith.ac.in"],
+        allowedEmails: ["reviewer@example.com"],
+      }),
+    });
+    const allowed = async (email) => (await service.checkEmail({ email })).allowed;
+    assert.equal(await allowed("a@nith.ac.in"), true);
+    assert.equal(await allowed("reviewer@example.com"), true);
+    assert.equal(await allowed("a@gmail.com"), false);
+    assert.equal(await allowed("a@evil-nith.ac.in"), false);
+  });
+});
+
 describe("auth.config", () => {
   it("uses dev fallback when JWT_ACCESS_SECRET is unset outside production", () => {
     const cfg = loadAuthConfig({ NODE_ENV: "development" });

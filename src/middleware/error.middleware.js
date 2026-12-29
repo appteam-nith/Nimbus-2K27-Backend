@@ -5,7 +5,9 @@ const errorHandler = (err, req, res, next) => {
     const statusCode = isInvalidJson ? 400 : err.statusCode || 500;
     const message = isInvalidJson
         ? "Invalid JSON payload"
-        : err.statusCode
+        : err.type === "entity.too.large"
+            ? `This is too large. The limit is ${Math.floor(err.limit / 1024)} KB`
+            : err.statusCode
             ? err.message
             : "Internal Server Error";
 

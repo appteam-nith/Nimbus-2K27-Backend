@@ -302,6 +302,24 @@ paths:
         "429":
           description: Too many attempts
 
+  /auth/check-email:
+    post:
+      tags: [Auth]
+      summary: Whether an address may sign in, so that a wrong account is refused early
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email]
+              properties:
+                email:
+                  type: string
+      responses:
+        "200":
+          description: "`data.allowed` is true or false"
+
   /auth/google:
     post:
       tags: [Auth]
@@ -614,6 +632,71 @@ paths:
           description: Updated event
         "409":
           description: Cannot edit a cancelled event
+
+  /events/{id}/poster:
+    parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      tags: [Events]
+      summary: Poster of an event
+      parameters:
+        - in: query
+          name: size
+          description: small is for lists, at most 320 x 400 pixels
+          schema:
+            type: string
+            enum: [small, large]
+            default: large
+      responses:
+        "200":
+          description: WebP file
+          content:
+            image/webp:
+              schema:
+                type: string
+                format: binary
+        "404":
+          description: The event has no poster
+    put:
+      tags: [Admin Events]
+      summary: Set the poster of an event (ADMIN, creator, or assigned organizer)
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          image/jpeg:
+            schema:
+              type: string
+              format: binary
+          image/png:
+            schema:
+              type: string
+              format: binary
+      responses:
+        "200":
+          description: The new posterUrl
+        "400":
+          description: Not a JPG or PNG file that can be read
+        "403":
+          description: Not an event of this organizer
+        "409":
+          description: Cannot edit a cancelled event
+        "413":
+          description: More than 5 MB
+    delete:
+      tags: [Admin Events]
+      summary: Remove the poster of an event (ADMIN, creator, or assigned organizer)
+      security:
+        - BearerAuth: []
+      responses:
+        "200":
+          description: Success
 
   /events/{id}/publish:
     post:
@@ -1152,6 +1235,57 @@ paths:
           schema:
             type: string
             format: uuid
+      responses:
+        "200":
+          description: Success
+
+  /leaderboards/clubs/{clubId}/logo:
+    parameters:
+      - in: path
+        name: clubId
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      tags: [Leaderboards]
+      summary: Picture of a club
+      responses:
+        "200":
+          description: PNG file
+          content:
+            image/png:
+              schema:
+                type: string
+                format: binary
+        "404":
+          description: The club has no picture
+    put:
+      tags: [Leaderboards]
+      summary: Set the picture of a club (ADMIN, or an ORGANIZER who leads it)
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          image/png:
+            schema:
+              type: string
+              format: binary
+      responses:
+        "200":
+          description: The club with its new logoUrl
+        "400":
+          description: Not a PNG file, or more than 512 x 512 pixels
+        "403":
+          description: Not the organizer's own club
+        "413":
+          description: More than 128 KB
+    delete:
+      tags: [Leaderboards]
+      summary: Remove the picture of a club (ADMIN, or an ORGANIZER who leads it)
+      security:
+        - BearerAuth: []
       responses:
         "200":
           description: Success

@@ -101,6 +101,7 @@ export function formatEventDto(event, now, userId) {
     displayStatus: deriveDisplayStatus(event, now),
     publishedAt: event.publishedAt ? event.publishedAt.toISOString() : null,
     cancelledAt: event.cancelledAt ? event.cancelledAt.toISOString() : null,
+    posterUrl: event.posterUrl ?? null,
     club: event.club
       ? {
           id: event.club.id,
@@ -133,6 +134,7 @@ export function buildEventSelect(now, userId) {
     status: true,
     publishedAt: true,
     cancelledAt: true,
+    posterUrl: true,
     club: {
       select: {
         id: true,

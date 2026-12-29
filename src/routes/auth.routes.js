@@ -8,6 +8,7 @@ import {
   readPositiveLimit,
 } from "../middleware/rateLimit.middleware.js";
 import {
+  checkEmail,
   googleLogin,
   login,
   logout,
@@ -127,6 +128,7 @@ router.post("/resend-verification", authRateLimiter, resendVerification);
 router.post("/forgot-password", authRateLimiter, forgotPassword);
 router.post("/reset-password", authRateLimiter, codeRateLimiter, resetPassword);
 router.post("/change-password", authRateLimiter, requireAuth, changePassword);
+router.post("/check-email", authRateLimiter, checkEmail);
 router.post("/google", authRateLimiter, googleLogin);
 router.post("/refresh", refreshRateLimiter, refresh);
 router.post("/logout", logoutRateLimiter, logout);

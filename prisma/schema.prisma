@@ -199,12 +199,24 @@ model Club {
   updatedAt     DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
   deletedAt     DateTime? @map("deleted_at") @db.Timestamptz(3)
 
+  logo              ClubLogo?
   memberships       ClubMembership[]
   events            Event[]
   leaderboardAudits ClubLeaderboardAudit[]
   eventRankings     EventClubRanking[]
 
   @@map("clubs")
+}
+
+/// The picture of a club, a small PNG file. clubs.logo_url holds its address.
+model ClubLogo {
+  clubId    String   @id @map("club_id") @db.Uuid
+  data      Bytes
+  updatedAt DateTime @map("updated_at") @db.Timestamptz(3)
+
+  club Club @relation(fields: [clubId], references: [id], onDelete: Cascade)
+
+  @@map("club_logos")
 }
 
 model ClubMembership {
@@ -248,6 +260,7 @@ model Event {
   status             EventStatus    @default(DRAFT)
   clubId             String?     @map("club_id") @db.Uuid
   createdById        String      @map("created_by_id") @db.Uuid
+  posterUrl          String?     @map("poster_url")
   publishedAt        DateTime?   @map("published_at") @db.Timestamptz(3)
   cancelledAt        DateTime?   @map("cancelled_at") @db.Timestamptz(3)
   createdAt          DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
@@ -261,6 +274,7 @@ model Event {
   pointsLedger PointsLedger[]
   clubRankings EventClubRanking[]
   feedback     EventFeedback[]
+  poster       EventPoster?
 
   @@index([status, startTime, id]) // issue 3: (status, start_time) + id for stable cursor paging
   @@index([createdById])
@@ -269,6 +283,17 @@ model Event {
   @@index([description(ops: raw("gin_trgm_ops"))], type: Gin)
   @@index([venue(ops: raw("gin_trgm_ops"))], type: Gin)
   @@map("events")
+}
+
+model EventPoster {
+  eventId   String   @id @map("event_id") @db.Uuid
+  large     Bytes
+  small     Bytes
+  updatedAt DateTime @map("updated_at") @db.Timestamptz(3)
+
+  event Event @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  @@map("event_posters")
 }
 
 model EventOrganizer {
